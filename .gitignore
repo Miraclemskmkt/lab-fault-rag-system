@@ -1,0 +1,48 @@
+# ---- 构建产物 ----
+backend/target/
+frontend/dist/
+frontend/node_modules/
+*.jar
+*.war
+*.class
+
+# ---- 依赖与包管理 ----
+node_modules/
+.pnpm-store/
+frontend/.vite/
+*.tsbuildinfo
+
+# ---- 环境变量（含密码，禁止提交）----
+.env
+.env.local
+deploy/.env
+
+# ---- 数据库数据目录（容器数据卷，体积大且含隐私数据）----
+deploy/data/
+
+# ---- 日志 ----
+*.log
+logs/
+backend/target/run.log
+backend/target/run.log.err
+frontend/dev.log
+frontend/dev.log.err
+
+# ---- IDE ----
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+# ---- 操作系统 ----
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ---- 临时文件 ----
+*.tmp
+*.bak
+~$*.docx
+~$*.xlsx
+~$*.pptx
