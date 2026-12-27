@@ -4,7 +4,7 @@ services:
     container_name: lab-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-***REMOVED***}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请先在 deploy/.env 中设置 MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-lab_fault}
       TZ: ${TZ:-Asia/Shanghai}
     command:
@@ -12,11 +12,12 @@ services:
       - --collation-server=utf8mb4_0900_ai_ci
       - --default-time-zone=+08:00
     ports:
-      - "${MYSQL_PORT:-3307}:3306"
+      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
     volumes:
       - ./data/mysql:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      # 走容器内 socket，对应 root@localhost；用 -h 127.0.0.1 会匹配不到 root@localhost 而认证失败
+      test: ["CMD-SHELL", "mysqladmin ping -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -27,11 +28,11 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${PG_USER:-lab}
-      POSTGRES_PASSWORD: ${PG_PASSWORD:-***REMOVED***}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?请先在 deploy/.env 中设置 PG_PASSWORD}
       POSTGRES_DB: ${PG_DATABASE:-lab_vector}
       TZ: ${TZ:-Asia/Shanghai}
     ports:
-      - "${PG_PORT:-5433}:5432"
+      - "127.0.0.1:${PG_PORT:-5433}:5432"
     volumes:
       - ./data/pg:/var/lib/postgresql/data
     healthcheck:
