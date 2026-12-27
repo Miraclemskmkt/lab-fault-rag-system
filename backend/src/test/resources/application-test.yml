@@ -1,0 +1,42 @@
+# 普通测试（mvn test）专用配置：不依赖任何真实基础设施。
+#
+# 这里不是“排除自动配置”，而是给出格式合法、可解析的占位连接信息：
+#   - 数据源、Redis、RabbitMQ 的 Bean 照常创建，能验证配置绑定是否写错
+#   - 连接池为惰性初始化，测试过程中不建连，因此本机 Docker 没启动也不会失败
+# 真正需要连真实中间件的用例放在 *IT.java，默认被 surefire 排除，需显式执行。
+
+app:
+  datasource:
+    business:
+      jdbc-url: jdbc:mysql://127.0.0.1:3307/lab_fault
+      username: test-user
+      password: test-password
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      pool-name: test-business-pool
+      maximum-pool-size: 1
+      minimum-idle: 0
+    vector:
+      jdbc-url: jdbc:postgresql://127.0.0.1:5433/lab_vector
+      username: test-user
+      password: test-password
+      driver-class-name: org.postgresql.Driver
+      pool-name: test-vector-pool
+      maximum-pool-size: 1
+      minimum-idle: 0
+
+spring:
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6380
+      password: test-password
+  rabbitmq:
+    host: 127.0.0.1
+    port: 5673
+    username: test-user
+    password: test-password
+
+logging:
+  level:
+    root: warn
+    com.gzu.labfault: info

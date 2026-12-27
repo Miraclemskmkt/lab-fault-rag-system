@@ -1,14 +1,109 @@
+# =====================================================================
+# 后端主配置（所有环境共用，也是默认配置）
+# 所有敏感值一律通过环境变量注入（由 scripts/start-backend.ps1 从 deploy/.env 载入）
+# 本文件禁止出现任何真实口令；占位符未注入时应用会启动失败，这是有意为之
+#
+# 环境差异配置：application-local.yml 只在 spring.profiles.active=local 时生效，
+# 承载 SQL 打印、健康详情、debug 日志等开发期专用设置。
+# 本文件里的默认值按“正式环境安全”来写，不依赖部署时记得回来改。
+# =====================================================================
+
 server:
   port: 8080
 
 spring:
   application:
     name: lab-fault-backend
+
   jackson:
     time-zone: Asia/Shanghai
     date-format: yyyy-MM-dd HH:mm:ss
     default-property-inclusion: non_null
 
+  # -------------------- Redis（容器版，6380，必须带口令） --------------------
+  # 注意：原生 Redis 在 6379 且无口令，连错端口不会报错而是静默串库
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6380}
+      password: ${REDIS_PASSWORD}
+      database: 0
+      timeout: 3s
+      client-type: lettuce
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 16
+          max-idle: 8
+          min-idle: 0
+          max-wait: 2s
+
+  # -------------------- RabbitMQ（容器版，5673） --------------------
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5673}
+    username: ${RABBITMQ_DEFAULT_USER}
+    password: ${RABBITMQ_DEFAULT_PASS}
+    virtual-host: /
+    connection-timeout: 5s
+    # 生产者可靠性：确认与退回（工作包 4 使用）
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 10
+        default-requeue-rejected: false
+
+# =====================================================================
+# 双数据源边界（显式声明，不使用 spring.datasource 自动配置）
+#   business -> MySQL 8.4，业务库 lab_fault，账号 lab_app（只有 DML）
+#   vector   -> PostgreSQL 16 + pgvector，库 lab_vector，账号 lab_app（无超级权限）
+# =====================================================================
+app:
+  datasource:
+    business:
+      # HikariDataSource 属性直接绑定，URL 必须写成 jdbc-url（Hikari 没有 setUrl）
+      jdbc-url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3307}/${MYSQL_DATABASE:lab_fault}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+      username: ${MYSQL_APP_USER}
+      password: ${MYSQL_APP_PASSWORD}
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      pool-name: business-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 5000
+      validation-timeout: 3000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+    vector:
+      # 同上，直接绑定 HikariDataSource
+      jdbc-url: jdbc:postgresql://${PG_HOST:127.0.0.1}:${PG_PORT:5433}/${PG_DATABASE:lab_vector}
+      username: ${PG_APP_USER}
+      password: ${PG_APP_PASSWORD}
+      driver-class-name: org.postgresql.Driver
+      pool-name: vector-pool
+      maximum-pool-size: 6
+      minimum-idle: 1
+      connection-timeout: 5000
+      validation-timeout: 3000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+
+# -------------------- MyBatis-Plus（只绑定 business 数据源） --------------------
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.gzu.labfault.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    # 默认不打印 SQL。开发期要看清每条语句走哪个库，用 local profile
+    # （application-local.yml 里覆盖为 StdOutImpl），避免正式环境把参数值刷到标准输出。
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+
+# -------------------- 监控 --------------------
 management:
   endpoints:
     web:
@@ -16,9 +111,18 @@ management:
         include: health,info
   endpoint:
     health:
+      # 默认不向未认证请求暴露组件详情（数据库/中间件地址、错误信息等）
+      # 本地要看详情靠 local profile 覆盖，正式环境不需要再手工改回来
       show-details: when-authorized
+  health:
+    db:
+      enabled: true
+    redis:
+      enabled: true
+    rabbit:
+      enabled: true
 
 logging:
   level:
     root: info
-    com.gzu.labfault: debug
+    com.gzu.labfault: info

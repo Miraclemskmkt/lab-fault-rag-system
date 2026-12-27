@@ -1,0 +1,30 @@
+# =====================================================================
+# 本地开发专用配置（仅在 spring.profiles.active=local 时生效）
+#
+# 启动方式：.\scripts\start-backend.ps1（默认已激活 local）
+#          或 mvn spring-boot:run -Dspring-boot.run.profiles=local
+#
+# 这里只放“开发方便、上线有害”的开关：
+#   - 打印 SQL 与参数：便于确认语句走的是 MySQL 还是 PG、条件是否符合预期
+#   - 暴露健康检查详情：可直接看到 db / redis / rabbit 各组件状态与错误
+#   - 业务包 debug 日志
+#
+# 正式环境不要激活本 profile，application.yml 的默认值即安全配置。
+# =====================================================================
+
+mybatis-plus:
+  configuration:
+    # 打印完整 SQL 与参数值，含敏感字段时请勿外传日志
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+management:
+  endpoint:
+    health:
+      # 开发期直接看详情，不要求认证
+      show-details: always
+
+logging:
+  level:
+    com.gzu.labfault: debug
+    # SQL 已由 MyBatis 自己打印，这里避免 JDBC 层再刷一遍
+    org.springframework.jdbc.core.JdbcTemplate: debug
