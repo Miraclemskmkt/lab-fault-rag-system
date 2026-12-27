@@ -70,6 +70,14 @@ Check 'PostgreSQL 容器' {
     $s = & $DOCKER ps --filter 'name=lab-pgvector' --format '{{.Status}}'
     if ($s -match 'healthy') { $s } else { $null }
 }
+Check 'Redis 容器' {
+    $s = & $DOCKER ps --filter 'name=lab-redis' --format '{{.Status}}'
+    if ($s -match 'healthy') { $s } else { $null }
+}
+Check 'RabbitMQ 容器' {
+    $s = & $DOCKER ps --filter 'name=lab-rabbitmq' --format '{{.Status}}'
+    if ($s -match 'healthy') { $s } else { $null }
+}
 Check 'MySQL 版本/字符集' {
     # 口令从 deploy/.env 读取后经环境变量传入，不写死在脚本里
     $root = Split-Path -Parent $PSScriptRoot
@@ -94,8 +102,38 @@ Check 'pgvector 扩展' {
     $v = & $DOCKER exec -e "PGPASSWORD=$pgPwd" lab-pgvector psql -U $usr -d lab_vector -tAc 'select extversion from pg_extension where extname = $$vector$$;' 2>$null
     if ("$v".Trim()) { "vector $("$v".Trim())" } else { $null }
 }
+Check 'Redis 读写' {
+    $root = Split-Path -Parent $PSScriptRoot
+    $envPath = Join-Path $root 'deploy\.env'
+    if (-not (Test-Path $envPath)) { return $null }
+    $txt = Get-Content $envPath -Raw
+    $redisPwd = ([regex]::Match($txt, '(?m)^REDIS_PASSWORD=(.+)$')).Groups[1].Value.Trim()
+    if (-not $redisPwd) { return $null }
+    $pong = & $DOCKER exec -e "REDISCLI_AUTH=$redisPwd" lab-redis redis-cli ping 2>$null
+    if ("$pong".Trim() -eq 'PONG') { 'AOF 已开启' } else { $null }
+}
+Check 'RabbitMQ 节点' {
+    $root = Split-Path -Parent $PSScriptRoot
+    $envPath = Join-Path $root 'deploy\.env'
+    if (-not (Test-Path $envPath)) { return $null }
+    $txt = Get-Content $envPath -Raw
+    $ru = ([regex]::Match($txt, '(?m)^RABBITMQ_DEFAULT_USER=(.+)$')).Groups[1].Value.Trim()
+    $rpw = ([regex]::Match($txt, '(?m)^RABBITMQ_DEFAULT_PASS=(.+)$')).Groups[1].Value.Trim()
+    if (-not $rpw) { return $null }
+    $hdr = @{ Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${ru}:${rpw}")) }
+    try {
+        $ov = Invoke-RestMethod -Uri 'http://127.0.0.1:15672/api/overview' -Headers $hdr -TimeoutSec 10
+        if ($ov.node) { "$($ov.node) v$($ov.management_version)" } else { $null }
+    } catch { $null }
+}
 Check '3307 端口监听' { if (Get-NetTCPConnection -State Listen -LocalPort 3307 -ErrorAction SilentlyContinue) { '已监听' } }
 Check '5433 端口监听' { if (Get-NetTCPConnection -State Listen -LocalPort 5433 -ErrorAction SilentlyContinue) { '已监听' } }
+Check '6379 端口监听' { if (Get-NetTCPConnection -State Listen -LocalPort 6379 -ErrorAction SilentlyContinue) { '已监听' } }
+Check '5672/15672 端口监听' {
+    $a = Get-NetTCPConnection -State Listen -LocalPort 5672 -ErrorAction SilentlyContinue
+    $b = Get-NetTCPConnection -State Listen -LocalPort 15672 -ErrorAction SilentlyContinue
+    if ($a -and $b) { '已监听' } else { $null }
+}
 Check '3306 未被占用' { if (-not (Get-NetTCPConnection -State Listen -LocalPort 3306 -ErrorAction SilentlyContinue)) { '空闲' } }
 Check 'PATH 无死路径' {
     $dead = @()
