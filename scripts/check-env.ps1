@@ -71,11 +71,25 @@ Check 'PostgreSQL 容器' {
     if ($s -match 'healthy') { $s } else { $null }
 }
 Check 'MySQL 版本/字符集' {
-    $v = & $DOCKER exec lab-mysql sh -c 'mysql -uroot -p***REMOVED*** -N -e "select concat(@@version,\" \",@@character_set_server);"' 2>$null
+    # 口令从 deploy/.env 读取后经环境变量传入，不写死在脚本里
+    $root = Split-Path -Parent $PSScriptRoot
+    $envPath = Join-Path $root 'deploy\.env'
+    if (-not (Test-Path $envPath)) { return $null }
+    $txt = Get-Content $envPath -Raw
+    $pwd = ([regex]::Match($txt, '(?m)^MYSQL_ROOT_PASSWORD=(.+)$')).Groups[1].Value.Trim()
+    if (-not $pwd) { return $null }
+    $v = & $DOCKER exec -e MYSQL_PWD=$pwd lab-mysql mysql -uroot -N -e 'select concat(@@version," ",@@character_set_server);' 2>$null
     if ("$v" -match '8\.4') { "$v".Trim() } else { $null }
 }
 Check 'pgvector 扩展' {
-    $v = & $DOCKER exec lab-pgvector psql -U lab -d lab_vector -tAc 'select extversion from pg_extension where extname = $$vector$$;' 2>$null
+    $root = Split-Path -Parent $PSScriptRoot
+    $envPath = Join-Path $root 'deploy\.env'
+    if (-not (Test-Path $envPath)) { return $null }
+    $txt = Get-Content $envPath -Raw
+    $pwd = ([regex]::Match($txt, '(?m)^PG_PASSWORD=(.+)$')).Groups[1].Value.Trim()
+    $usr = ([regex]::Match($txt, '(?m)^PG_USER=(.+)$')).Groups[1].Value.Trim()
+    if (-not $pwd) { return $null }
+    $v = & $DOCKER exec -e PGPASSWORD=$pwd lab-pgvector psql -U $usr -d lab_vector -tAc 'select extversion from pg_extension where extname = $$vector$$;' 2>$null
     if ("$v".Trim()) { "vector $("$v".Trim())" } else { $null }
 }
 Check '3307 端口监听' { if (Get-NetTCPConnection -State Listen -LocalPort 3307 -ErrorAction SilentlyContinue) { '已监听' } }
