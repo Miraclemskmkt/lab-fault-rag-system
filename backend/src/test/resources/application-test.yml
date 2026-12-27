@@ -6,6 +6,10 @@
 # 真正需要连真实中间件的用例放在 *IT.java，默认被 surefire 排除，需显式执行。
 
 app:
+  # 普通单元测试不执行迁移：Flyway Bean 不创建，也就不存在连真实库做 DDL 的可能。
+  # 迁移机制本身由 *IT 用例验证。
+  flyway:
+    enabled: false
   datasource:
     business:
       jdbc-url: jdbc:mysql://127.0.0.1:3307/lab_fault
@@ -21,6 +25,25 @@ app:
       password: test-password
       driver-class-name: org.postgresql.Driver
       pool-name: test-vector-pool
+      maximum-pool-size: 1
+      minimum-idle: 0
+    # 注意：两个 *-migrate 数据源 Bean 仍会被注册（有 jdbc-url 就会建池），
+    # 只是 app.flyway.enabled=false 让 Flyway Bean 不创建，因此不会用它们发起任何连接。
+    # 下面的占位账号仅用于验证配置绑定格式，不参与真实连接。
+    business-migrate:
+      jdbc-url: jdbc:mysql://127.0.0.1:3307/lab_fault
+      username: test-migrate-user
+      password: test-password
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      pool-name: test-business-migrate-pool
+      maximum-pool-size: 1
+      minimum-idle: 0
+    vector-migrate:
+      jdbc-url: jdbc:postgresql://127.0.0.1:5433/lab_vector
+      username: test-migrate-user
+      password: test-password
+      driver-class-name: org.postgresql.Driver
+      pool-name: test-vector-migrate-pool
       maximum-pool-size: 1
       minimum-idle: 0
 

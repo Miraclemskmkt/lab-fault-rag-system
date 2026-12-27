@@ -56,9 +56,15 @@ spring:
         default-requeue-rejected: false
 
 # =====================================================================
-# 双数据源边界（显式声明，不使用 spring.datasource 自动配置）
-#   business -> MySQL 8.4，业务库 lab_fault，账号 lab_app（只有 DML）
-#   vector   -> PostgreSQL 16 + pgvector，库 lab_vector，账号 lab_app（无超级权限）
+# 数据源边界（显式声明，不使用 spring.datasource 自动配置）
+#
+#   运行 = 业务读写，只能 DML；迁移 = Flyway 专用，持有 DDL 权限。
+#   business         MySQL  8.4      lab_fault    lab_app              业务读写
+#   vector           PG 16+pgvector  lab_vector   lab_app              向量读写
+#   business-migrate MySQL  8.4      lab_fault    lab_migrate          Flyway DDL/DML
+#   vector-migrate   PG 16+pgvector  lab_vector   lab_vector_migrate   Flyway DDL/DML
+#
+# 四者互不复用：迁移账号绝不能出现在业务连接上，业务账号也绝不用于迁移。
 # =====================================================================
 app:
   datasource:
@@ -76,8 +82,9 @@ app:
       max-lifetime: 1800000
       connection-test-query: SELECT 1
     vector:
-      # 同上，直接绑定 HikariDataSource
-      jdbc-url: jdbc:postgresql://${PG_HOST:127.0.0.1}:${PG_PORT:5433}/${PG_DATABASE:lab_vector}
+      # currentSchema 必须是 "labfault,public" 两个值：
+      # 只写 labfault 会把 public 挤出类型解析路径，vector 类型立刻不可用（已实测）。
+      jdbc-url: jdbc:postgresql://${PG_HOST:127.0.0.1}:${PG_PORT:5433}/${PG_DATABASE:lab_vector}?currentSchema=labfault,public
       username: ${PG_APP_USER}
       password: ${PG_APP_PASSWORD}
       driver-class-name: org.postgresql.Driver
@@ -88,6 +95,54 @@ app:
       validation-timeout: 3000
       max-lifetime: 1800000
       connection-test-query: SELECT 1
+    # ---------------- 迁移专用（仅供 Flyway，业务代码禁止注入） ----------------
+    business-migrate:
+      jdbc-url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3307}/${MYSQL_DATABASE:lab_fault}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      username: ${MYSQL_MIGRATE_USER}
+      password: ${MYSQL_MIGRATE_PASSWORD}
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      pool-name: business-migrate-pool
+      # 迁移是串行的一次性动作，池子不需要大
+      maximum-pool-size: 2
+      minimum-idle: 0
+      connection-timeout: 5000
+      validation-timeout: 3000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+    vector-migrate:
+      # 迁移连接不设 currentSchema：本项目当前 Flyway 配置把迁移连接的 search_path
+      # 以 defaultSchema(labfault) 为主要解析路径。
+      # 迁移脚本一律显式写 labfault.t_xxx 与 public.vector(...)，不依赖 search_path。
+      jdbc-url: jdbc:postgresql://${PG_HOST:127.0.0.1}:${PG_PORT:5433}/${PG_DATABASE:lab_vector}
+      username: ${PG_MIGRATE_USER}
+      password: ${PG_MIGRATE_PASSWORD}
+      driver-class-name: org.postgresql.Driver
+      pool-name: vector-migrate-pool
+      maximum-pool-size: 2
+      minimum-idle: 0
+      connection-timeout: 5000
+      validation-timeout: 3000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+
+  # -------------------- Flyway 双实例（显式装配，不依赖 Boot 自动配置） --------------------
+  # 项目里没有 spring-boot-flyway 模块，Boot 的 FlywayAutoConfiguration 不存在，
+  # 两个实例完全由 com.gzu.labfault.config.FlywayConfig 创建。
+  flyway:
+    # 唯一开关：普通单元测试里置 false，避免 mvn test 去连真实数据库
+    enabled: ${FLYWAY_ENABLED:true}
+    mysql:
+      locations: classpath:db/migration/mysql
+      table: flyway_schema_history
+      # 不自动 baseline：库里有历史结构却版本表缺失时必须人工确认，不能让 Flyway 猜
+      baseline-on-migrate: false
+    postgresql:
+      locations: classpath:db/migration/postgresql
+      table: flyway_schema_history
+      # 业务对象全部落在 labfault；public 只放 pgvector 类型，不纳入 Flyway 管理
+      default-schema: labfault
+      schemas: labfault
+      baseline-on-migrate: false
 
 # -------------------- MyBatis-Plus（只绑定 business 数据源） --------------------
 mybatis-plus:

@@ -7,13 +7,13 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
 /**
- * 临时验证实体：对应 MySQL 中的 {@code t_verify_device}。
+ * 临时验证实体：对应 MySQL 中的 {@code t_it_verify_device}。
  *
  * <p>这**不是**正式业务表，只为打通“实体 → Mapper → Service → 数据库”这条链路。
  * 正式的设备、工单、知识文档等表要等 SRS 结构确定后再建，
  * 届时本类与 {@code VerifyDeviceMapper}、{@code VerifyDeviceService} 一并删除。</p>
  */
-@TableName("t_verify_device")
+@TableName("t_it_verify_device")
 public class VerifyDevice {
 
     /** 主键：由 MyBatis-Plus 雪花算法生成（assign_id），不依赖数据库自增。 */

@@ -68,6 +68,26 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- ========== 数据库迁移：Flyway（版本统一由 spring-boot-starter-parent 管理） ==========
+             不写 version：Flyway 12.4.0 由 Spring Boot 4.1.4 统一管理，避免与 Boot 管理的版本漂移。
+             自 Flyway 10 起数据库支持已从 core 拆为独立模块，MySQL 与 PostgreSQL 必须各自引入：
+               flyway-mysql               -> MySQL 8.4 方言与 DDL 处理
+               flyway-database-postgresql -> PostgreSQL 16 方言与 DDL 处理
+             注意：这三个模块只提供迁移引擎本身；本项目的两个数据源在代码里显式装配，
+             不依赖 Spring Boot 的 Flyway 自动配置（它只能识别单个 DataSource）。 -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+
         <!-- ========== 缓存：Redis（Lettuce 为默认客户端） ========== -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -14,15 +14,25 @@ import org.springframework.transaction.PlatformTransactionManager;
 import com.zaxxer.hikari.HikariDataSource;
 
 /**
- * 双数据源边界声明。
+ * 数据源边界声明：四个连接池，分两组职责。
  *
  * <p>本项目不使用 Spring Boot 的 {@code spring.datasource} 单数据源自动配置，
- * 而是显式声明两个独立的连接池，避免“业务库被写死成默认库”这类隐患：</p>
+ * 而是显式声明，避免“业务库被写死成默认库”这类隐患。</p>
  *
+ * <p>业务连接池（运行期读写，账号只有 DML / 受限权限）：</p>
  * <ul>
  *   <li>{@code businessDataSource}（@Primary）：MySQL 8.4 / lab_fault，账号 lab_app（只有 DML）。</li>
  *   <li>{@code vectorDataSource}：PostgreSQL 16 + pgvector / lab_vector，账号 lab_app（非超级用户）。</li>
  * </ul>
+ *
+ * <p>迁移连接池（只在启动阶段给 Flyway 用，账号持有 DDL 权限）：</p>
+ * <ul>
+ *   <li>{@code businessMigrateDataSource}：MySQL，账号 lab_migrate。</li>
+ *   <li>{@code vectorMigrateDataSource}：PostgreSQL，账号 lab_vector_migrate。</li>
+ * </ul>
+ *
+ * <p>迁移池不参与业务读写，也不进健康检查：迁移账号的职责是启动阶段执行 DDL，
+ * 运行期连接闲置或短暂不可用不应把业务判成不健康。</p>
  *
  * <p>MyBatis-Plus 的自动配置会取 {@code @Primary} 的 DataSource，因此 ORM 只会碰到 MySQL；
  * PG 侧通过独立的 {@link JdbcTemplate} 访问，两者互不越界。</p>
@@ -46,6 +56,27 @@ public class DataSourceConfig {
     @Bean(name = "vectorDataSource")
     @ConfigurationProperties(prefix = "app.datasource.vector")
     public HikariDataSource vectorDataSource() {
+        return new HikariDataSource();
+    }
+
+    /**
+     * 业务库迁移连接池（MySQL，账号 lab_migrate，持有 DDL 权限）。
+     *
+     * <p>只给 {@code FlywayConfig} 的 businessFlyway 使用。业务代码不允许注入这个 Bean，
+     * 否则就意味着业务侧拿到了建表/删表权限。</p>
+     */
+    @Bean(name = "businessMigrateDataSource")
+    @ConfigurationProperties(prefix = "app.datasource.business-migrate")
+    public HikariDataSource businessMigrateDataSource() {
+        return new HikariDataSource();
+    }
+
+    /**
+     * 向量库迁移连接池（PostgreSQL，账号 lab_vector_migrate，仅对 labfault 有 DDL 权限）。
+     */
+    @Bean(name = "vectorMigrateDataSource")
+    @ConfigurationProperties(prefix = "app.datasource.vector-migrate")
+    public HikariDataSource vectorMigrateDataSource() {
         return new HikariDataSource();
     }
 
