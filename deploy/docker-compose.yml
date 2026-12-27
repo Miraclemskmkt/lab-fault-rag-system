@@ -55,7 +55,7 @@ services:
     # 口令经环境变量注入，不写进 compose 文本；开启 AOF 保证重启不丢已写入的数据
     command: ["sh", "-c", "exec redis-server --appendonly yes --appendfsync everysec --requirepass \"$$REDIS_PASSWORD\""]
     ports:
-      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
     volumes:
       - ./data/redis:/data
     networks:
@@ -77,8 +77,8 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?请先在 deploy/.env 中设置 RABBITMQ_DEFAULT_PASS}
       TZ: ${TZ:-Asia/Shanghai}
     ports:
-      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
-      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+      - "127.0.0.1:${RABBITMQ_PORT:-5673}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15673}:15672"
     volumes:
       - ./data/rabbitmq:/var/lib/rabbitmq
     networks:

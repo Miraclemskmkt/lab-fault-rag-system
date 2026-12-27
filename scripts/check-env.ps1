@@ -122,16 +122,16 @@ Check 'RabbitMQ 节点' {
     if (-not $rpw) { return $null }
     $hdr = @{ Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${ru}:${rpw}")) }
     try {
-        $ov = Invoke-RestMethod -Uri 'http://127.0.0.1:15672/api/overview' -Headers $hdr -TimeoutSec 10
+        $ov = Invoke-RestMethod -Uri 'http://127.0.0.1:15673/api/overview' -Headers $hdr -TimeoutSec 10
         if ($ov.node) { "$($ov.node) v$($ov.management_version)" } else { $null }
     } catch { $null }
 }
 Check '3307 端口监听' { if (Get-NetTCPConnection -State Listen -LocalPort 3307 -ErrorAction SilentlyContinue) { '已监听' } }
 Check '5433 端口监听' { if (Get-NetTCPConnection -State Listen -LocalPort 5433 -ErrorAction SilentlyContinue) { '已监听' } }
-Check '6379 端口监听' { if (Get-NetTCPConnection -State Listen -LocalPort 6379 -ErrorAction SilentlyContinue) { '已监听' } }
-Check '5672/15672 端口监听' {
-    $a = Get-NetTCPConnection -State Listen -LocalPort 5672 -ErrorAction SilentlyContinue
-    $b = Get-NetTCPConnection -State Listen -LocalPort 15672 -ErrorAction SilentlyContinue
+Check '6380 端口监听' { if (Get-NetTCPConnection -State Listen -LocalPort 6380 -ErrorAction SilentlyContinue) { '已监听' } }
+Check '5673/15673 端口监听' {
+    $a = Get-NetTCPConnection -State Listen -LocalPort 5673 -ErrorAction SilentlyContinue
+    $b = Get-NetTCPConnection -State Listen -LocalPort 15673 -ErrorAction SilentlyContinue
     if ($a -and $b) { '已监听' } else { $null }
 }
 Check '3306 未被占用' { if (-not (Get-NetTCPConnection -State Listen -LocalPort 3306 -ErrorAction SilentlyContinue)) { '空闲' } }

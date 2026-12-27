@@ -81,8 +81,8 @@ foreach ($svc in $services) {
 Write-Host ""
 Write-Host "MySQL    : 127.0.0.1:3307  库 lab_fault" -ForegroundColor Yellow
 Write-Host "pgvector : 127.0.0.1:5433  库 lab_vector" -ForegroundColor Yellow
-Write-Host "Redis    : 127.0.0.1:6379  AOF 持久化，数据在 deploy/data/redis" -ForegroundColor Yellow
-Write-Host "RabbitMQ : 127.0.0.1:5672  AMQP；管理台 http://127.0.0.1:15672" -ForegroundColor Yellow
+Write-Host "Redis    : 127.0.0.1:6380  AOF 持久化，数据在 deploy/data/redis（6379 被原生 Redis 占用）" -ForegroundColor Yellow
+Write-Host "RabbitMQ : 127.0.0.1:5673  AMQP；管理台 http://127.0.0.1:15673（5672/15672 被原生 RabbitMQ 占用）" -ForegroundColor Yellow
 
 if ($notReady.Count -gt 0) {
     Write-Host ""
